@@ -1,0 +1,273 @@
+# =============================================================================
+# ClearWay AI - Configuration File
+# AI-Based Real-Time Sign Detection for Visually Impaired Navigation
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Project Settings
+# -----------------------------------------------------------------------------
+project:
+  name: "ClearWay AI"
+  version: "1.0.0"
+  description: "Real-time sign detection and audio feedback for visually impaired"
+  log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  log_dir: "logs"
+  debug_mode: false
+
+# -----------------------------------------------------------------------------
+# Camera Settings
+# -----------------------------------------------------------------------------
+camera:
+  source: 0  # Webcam ID or video file path
+  width: 1280    # 720p — smooth performance with OIV7 model
+  height: 720   # Lower resolution = faster processing, no lag
+  fps: 30
+  buffer_size: 1
+
+# -----------------------------------------------------------------------------
+# Detection Settings (YOLOv8)
+# -----------------------------------------------------------------------------
+detection:
+  model_path: "clearway_oiv7_finetuned.pt"  # Fine-tuned OIV7 via Knowledge Distillation (601 classes)
+  model_size: "n"  # n, s, m, l, x (nano to extra-large)
+  confidence_threshold: 0.15  # Low threshold for OIV7 — catches more objects
+  iou_threshold: 0.45
+  max_detections: 100
+  target_classes: null  # null = all classes, or list of class IDs
+  device: "auto"  # auto, cpu, cuda, mps
+  half_precision: false  # Disabled for OIV7 — FP16 degrades confidence scores on MPS
+  agnostic_nms: false
+  
+  # Sign-specific classes (if using custom model)
+  sign_classes:
+    - "traffic_sign"
+    - "direction_board"
+    - "signboard"
+    - "stop_sign"
+    - "speed_limit"
+    - "warning_sign"
+    - "information_sign"
+
+# -----------------------------------------------------------------------------
+# OCR Settings
+# -----------------------------------------------------------------------------
+ocr:
+  engine: "easyocr"  # easyocr, tesseract
+  languages: ["en"]  # Language codes
+  
+  # EasyOCR specific settings
+  easyocr:
+    gpu: true
+    batch_size: 1
+    paragraph: false
+    detail: 1  # 0 = simple output, 1 = detailed output
+    min_size: 10
+    text_threshold: 0.7
+    low_text: 0.4
+    link_threshold: 0.4
+    
+  # Tesseract specific settings
+  tesseract:
+    config: "--psm 6 --oem 3"  # Page segmentation mode & OCR engine mode
+    lang: "eng"
+    timeout: 5
+    
+  # Text filtering
+  min_confidence: 0.5  # Higher confidence = more accurate results
+  min_text_length: 2
+  max_text_length: 200
+  remove_special_chars: true
+  ignore_patterns:
+    - "^[0-9]+$"  # Ignore pure numbers (optional)
+    
+  # Region preprocessing
+  preprocessing:
+    enabled: true
+    resize_factor: 2.0
+    denoise: true
+    binarize: true
+    deskew: false
+
+# -----------------------------------------------------------------------------
+# Text-to-Speech Settings
+# -----------------------------------------------------------------------------
+tts:
+  engine: "pyttsx3"  # pyttsx3, gtts
+  enabled: true
+  
+  # Speech parameters
+  rate: 150  # Words per minute
+  volume: 1.0  # 0.0 to 1.0
+  voice_index: 0  # Voice selection index
+  
+  # Speaking behavior
+  speak_interval: 3.0  # Minimum seconds between announcements
+  max_queue_size: 5
+  interrupt_on_new: true
+  priority_phrases:  # Always speak these immediately
+    - "stop"
+    - "danger"
+    - "warning"
+    - "emergency"
+    
+  # Text preprocessing for speech
+  expand_abbreviations: true
+  abbreviations:
+    "st": "street"
+    "ave": "avenue"
+    "blvd": "boulevard"
+    "rd": "road"
+    "dr": "drive"
+    "km": "kilometers"
+    "kmph": "kilometers per hour"
+    "mph": "miles per hour"
+
+# -----------------------------------------------------------------------------
+# Real-time Pipeline Settings
+# -----------------------------------------------------------------------------
+pipeline:
+  # Processing intervals (higher = faster but less responsive)
+  detection_interval: 3  # Run detection every N frames
+  ocr_interval: 30  # Run OCR every N frames (now async, can run more often)
+  
+  # Performance
+  async_ocr: true  # OCR now runs in background thread
+  async_tts: true
+  max_workers: 4
+  
+  # Duplicate detection
+  track_duplicates: true
+  duplicate_threshold: 0.8  # Text similarity threshold
+  duplicate_timeout: 10.0  # Seconds before re-announcing same text
+  
+  # Frame skipping under load
+  adaptive_skip: true
+  target_fps: 10
+  min_fps: 5
+
+# -----------------------------------------------------------------------------
+# Visualization Settings
+# -----------------------------------------------------------------------------
+visualization:
+  enabled: true
+  show_boxes: true
+  show_labels: true
+  show_confidence: true
+  show_ocr_text: true
+  show_fps: true
+  
+  # Colors (BGR format)
+  box_color: [0, 255, 0]  # Green
+  text_bg_color: [0, 255, 0]  # Green
+  text_color: [0, 0, 0]  # Black
+  
+  # Font settings
+  font_scale: 0.6
+  font_thickness: 2
+  box_thickness: 2
+  
+  # Window settings
+  window_name: "ClearWay AI - Sign Detection"
+  fullscreen: false
+
+# -----------------------------------------------------------------------------
+# Training Settings
+# -----------------------------------------------------------------------------
+training:
+  # Dataset paths
+  data_dir: "data"
+  train_split: 0.8
+  val_split: 0.1
+  test_split: 0.1
+  
+  # Training parameters
+  epochs: 100
+  batch_size: 16
+  image_size: 640
+  optimizer: "Adam"
+  learning_rate: 0.001
+  weight_decay: 0.0005
+  momentum: 0.937
+  
+  # Data augmentation
+  augmentation:
+    enabled: true
+    hsv_h: 0.015
+    hsv_s: 0.7
+    hsv_v: 0.4
+    rotation: 15
+    translate: 0.1
+    scale: 0.5
+    fliplr: 0.5
+    mosaic: 1.0
+    mixup: 0.0
+    
+  # Checkpointing
+  save_period: 10
+  patience: 20  # Early stopping patience
+  
+  # Pretrained weights
+  pretrained: true
+  resume: false
+  resume_path: null
+
+# -----------------------------------------------------------------------------
+# Evaluation Settings
+# -----------------------------------------------------------------------------
+evaluation:
+  # Metrics
+  compute_map: true
+  iou_thresholds: [0.5, 0.75]
+  
+  # Benchmark settings
+  benchmark_iterations: 100
+  warmup_iterations: 10
+  
+  # Output
+  save_predictions: true
+  save_visualizations: true
+  output_dir: "outputs/evaluation"
+
+# -----------------------------------------------------------------------------
+# Dataset Settings
+# -----------------------------------------------------------------------------
+datasets:
+  # German Traffic Sign Recognition Benchmark
+  gtsrb:
+    enabled: false
+    path: "data/GTSRB"
+    url: "https://sid.erda.dk/public/archives/daaeac0d7ce1152aea9b61d9f1e19370/published-archive.html"
+    
+  # Street View Text
+  svt:
+    enabled: false
+    path: "data/SVT"
+    url: "http://vision.ucsd.edu/~kai/svt/"
+    
+  # ICDAR (Scene Text)
+  icdar:
+    enabled: false
+    path: "data/ICDAR"
+    url: "https://rrc.cvc.uab.es/"
+    
+  # Custom dataset
+  custom:
+    enabled: true
+    path: "data/custom"
+    annotation_format: "yolo"  # yolo, coco, pascal_voc
+
+# -----------------------------------------------------------------------------
+# Export Settings (Edge Deployment)
+# -----------------------------------------------------------------------------
+export:
+  format: "onnx"  # onnx, tflite, torchscript
+  output_dir: "models/exported"
+  
+  onnx:
+    opset: 17
+    dynamic: false
+    simplify: true
+    
+  tflite:
+    int8_quantization: false
+    representative_dataset_size: 100
