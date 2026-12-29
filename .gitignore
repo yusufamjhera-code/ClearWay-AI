@@ -1,0 +1,26 @@
+# Python virtual environments
+venv/
+venv_win/
+.venv/
+env/
+
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Runtime outputs & logs
+logs/
+outputs/
+runs/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment variables
+.env
